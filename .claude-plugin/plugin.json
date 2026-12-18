@@ -1,7 +1,7 @@
 {
   "name": "sessions-panel",
   "version": "0.1.0",
-  "description": "Browse, filter, rename, summarize, archive and delete Claude Code sessions in a panel (/sessions)",
+  "description": "One panel for all your Claude Code sessions: find, rename, summarize and clean up sessions from the Claude app, VS Code, the terminal and WSL (/sessions)",
   "author": { "name": "Lexx2140", "url": "https://github.com/Lexx2140" },
   "homepage": "https://github.com/Lexx2140/sessions-panel",
   "repository": "https://github.com/Lexx2140/sessions-panel",

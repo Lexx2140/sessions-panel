@@ -1,69 +1,83 @@
 # sessions-panel
 
-A panel for Claude Code that lists all your sessions in one place and lets you manage them: filter, sort, rename, summarize, archive, restore and delete, one at a time or several at once.
+**All your Claude Code sessions in one panel.** Find the one you need, see what it was about, give it a proper title, and clean up the rest, whether it started in the Claude app, VS Code, a terminal or WSL.
 
-Type `/sessions` to open it.
+![The Sessions panel: a filter, five sessions, and action icons on the row under the pointer](docs/preview.png)
 
-## What it lists
+<sub>Illustration with made-up sessions.</sub>
 
-- **Claude app**: the sessions of the Claude desktop app's Code tab, read through the app's own session tools.
-- **Windows**: sessions started from VS Code or a terminal, read from the transcripts in `%USERPROFILE%\.claude\projects`.
-- **WSL**: sessions started inside WSL, read from `~/.claude/projects` in your default distro.
+## What you can do
 
-Each row shows the session's title, folder, where it was started, its sidebar section and the day it was last active. Filter by text (titles, folders and summaries), place, folder, section and Active / Archived / All, and sort by last active, oldest first or title.
-
-## Row actions
-
-Point at a row and its actions appear at its right, each with its name in a tooltip:
-
-| Icon | Action | Shown for |
-|---|---|---|
-| ⧉ | Open beside (split view) | Claude app sessions |
-| >_ | Copy resume command | VS Code, terminal and WSL sessions |
-| ✦ | Summarize | all |
-| ✓ | Use suggested title | sessions with a suggested title from their summary |
-| ✎ | Rename | all |
-| ⤓ | Archive | Claude app sessions |
-| ↺ | Restore | archived sessions |
-| 🗑 | Delete | all |
-
-Rename, Archive and Delete ask first. Tick rows to summarize, rename to the suggested titles, archive, restore or delete them in bulk. **Select all** takes every session the filter matches, not only the 25 rows on screen.
-
-## What it reads, runs and sends
-
-- **Reads** transcript files in the folders above: the first and last 64 KB of each to list it, and up to 2 MB of one to summarize it.
-- **Runs `wsl.exe`** on each refresh, to find the WSL folder.
-- **Runs `powershell.exe`** to rename or delete a Windows or WSL session. Renaming appends a title line to the transcript, as Claude Code itself does, and keeps the file's date. Deleting sends the transcript, and the folder of the same name beside it, to the Recycle Bin when it is on for that drive. Otherwise, and always for WSL, they are deleted for good.
-- **Uses the Claude app's own tools** to list, read, rename, archive, restore, delete and open its sessions. The app asks you once more before it deletes.
-- **Sends to Claude Haiku** only when you press Summarize: the start and end of the session, about 16,000 characters at most, through your own Claude Code sign-in. It counts toward your Claude usage. The title and summary that come back are kept in Claude Code's plugin storage on your computer.
-- **Copies** `cd "<folder>"; claude --resume <id>` to your clipboard when you ask for a resume command.
-
-Nothing else leaves your computer: no other servers, no telemetry.
-
-## Requirements
-
-- The Claude desktop app on Windows. The plugin is built for it and tested only there: the Claude app sessions and Open beside need the app, and renaming and deleting transcripts need PowerShell.
-- WSL is optional.
+- **See everything together.** Sessions from the Claude desktop app, VS Code and the terminal, on Windows and in WSL.
+- **Find the right one.** Filter by title, folder, section or summary, and sort by last active, oldest or title.
+- **Remember what it was about.** Claude Haiku writes a short summary and suggests a better title.
+- **Act in one click.** Point at a row for its actions: open, resume, summarize, rename, archive, delete.
+- **Clean up in bulk.** Tick several sessions, or select all that match the filter, and handle them together.
 
 ## Install
 
-From a shell:
+You need the **Claude desktop app on Windows**. WSL is optional.
 
 ```sh
 claude plugin install sessions-panel --marketplace Lexx2140/sessions-panel
 ```
 
-Or at the prompt of a terminal session: `/plugin install sessions-panel --marketplace Lexx2140/sessions-panel`.
+Or in the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `Lexx2140/sessions-panel`, then **Add plugin**.
 
-In the desktop app, where `/plugin` doesn't run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `Lexx2140/sessions-panel`, then **Add plugin**.
+Then start a new session and type:
 
-## Limits
+```
+/sessions
+```
 
-- Only the default WSL distro and its default user are read.
+## Row actions
+
+Point at a row to see its icons. Each one shows its name in a tooltip.
+
+| Icon | Action | Works on |
+|:---:|---|---|
+| ⧉ | Open beside, in split view | Claude app sessions |
+| `>_` | Copy the command that resumes it | VS Code, terminal and WSL sessions |
+| ✦ | Summarize | all |
+| ✓ | Use the suggested title | sessions whose summary suggests a new one |
+| ✎ | Rename | all |
+| ⤓ | Archive | Claude app sessions |
+| ↺ | Restore | archived sessions |
+| 🗑 | Delete | all |
+
+Archive and Delete ask before they do anything, and so does every bulk action.
+
+> [!WARNING]
+> Deleting can be permanent. Windows sessions go to the Recycle Bin only if it is on for that drive. WSL and Claude app sessions are always deleted for good, and a Claude app session takes its worktree and branch with it. Archiving also cleans up a worktree, so files that Git ignores there can be lost.
+
+## Privacy
+
+Nothing leaves your computer unless you press **Summarize**. There is no telemetry and no other server.
+
+| What | When | Details |
+|---|---|---|
+| Reads session transcripts | when the panel loads or refreshes | The first and last 64 KB of each file in `%USERPROFILE%\.claude\projects`, and in `~/.claude/projects` in WSL. |
+| Sends text to Claude Haiku | when you summarize | The start and end of that session, about 16,000 characters at most, through your own Claude Code sign-in. It counts toward your Claude usage. The result is kept on your computer. |
+| Runs `wsl.exe` | when the panel loads or refreshes | Finds the WSL sessions folder. |
+| Runs `powershell.exe` | when you rename or delete a Windows or WSL session | Renaming adds a title line to the transcript, as Claude Code does. Deleting removes the transcript and the folder of the same name beside it. |
+| Uses the Claude app's session tools | for Claude app sessions | Lists, reads, renames, archives, restores, deletes and opens them. The app asks you once more before it deletes. |
+| Writes to the clipboard | when you copy a resume command | `cd "<folder>"; claude --resume <id>` |
+
+## Good to know
+
+- Tested only in the Claude desktop app on Windows.
+- In WSL, only the default distro and its default user are read.
 - The session you open the panel in is not listed.
 - The icons appear on hover, so they need a mouse. On a touch screen they always show.
-- 25 rows are drawn at a time; **Show more** draws the next ones.
+
+## Update or remove
+
+```sh
+claude plugin marketplace update sessions-panel
+claude plugin update sessions-panel@sessions-panel
+claude plugin uninstall sessions-panel@sessions-panel
+```
 
 ## License
 
-MIT
+[MIT](LICENSE)
