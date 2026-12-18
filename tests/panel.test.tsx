@@ -137,7 +137,7 @@ const app = (
     store.delete(e.key)
     return { value: undefined }
   })
-  return { clock, store, ran, files, isOpen: () => isOpen, named: (tool: string) => calls.filter(call => call.tool === tool) }
+  return { clock, store, ran, files, named: (tool: string) => calls.filter(call => call.tool === tool) }
 }
 
 const OPEN = {
@@ -155,33 +155,15 @@ const PANE = {
   props: { title: 'Sessions', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 } as const
 
-const BAND = {
-  plugin: 'sessions-panel',
-  component: 'AbovePrompt',
-  requestId: 'band',
-  surface: 'desktop',
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
-} as const
-
-test('the button above the message box opens the panel, then loads it, and keeps the ticks of an open one', async ($, on) => {
-  const { clock, isOpen, named } = app(on, {}, {}, true)
-  const tick = () => (clock as ReturnType<typeof mock.clock>).advance(1)
+test('the command keeps the ticks of a panel that is already open', async ($, on) => {
+  app(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const band = await $.ui.mount(BAND)
-  await band.press({ key: 'open-panel' })
-  expect(isOpen()).toBe(true)
-  expect(named('list_sessions')).toHaveLength(0)
-  await tick()
-  expect(named('list_sessions')).toHaveLength(1)
-
+  await $.command.run(OPEN)
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'pick:a' })
-  await band.press({ key: 'open-panel' })
-  await tick()
-  expect(named('list_sessions')).toHaveLength(2)
+  await $.command.run(OPEN)
   expect(await ui.find({ type: 'Text', text: /^1 selected$/ })).toBeDefined()
   await ui.unmount()
-  await band.unmount()
 })
 
 test('the command loads the list, and typing filters it', async ($, on) => {

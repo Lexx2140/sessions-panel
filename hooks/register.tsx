@@ -10,7 +10,6 @@ const SESSIONS = 'ccd_session_mgmt'
 const STORED = 'summary:'
 // Every click redraws all rows with their buttons and tooltips: 100 rows took over half a second, 25 about 0.2 s.
 const DRAWN = 25
-const NO_PANELS = 'This window cannot show panels.'
 // shortcut: a summary misses the start of a session longer than this many pages (about 40,000 characters each), raise it if that happens
 const MAX_PAGES = 50
 const DELETES_PER_CALL = 25
@@ -291,21 +290,9 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'sessions' }, async $ => {
-    if (!(await openPanel($))) return { text: NO_PANELS }
+    if (!(await openPanel($))) return { text: 'This window cannot show panels.' }
     await load($)
     return { text: 'Sessions panel opened.' }
-  })
-
-  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
-    if (e.props.hasSurvey) return next(e)
-    const { Box, Button } = $.ui.resolve(e)
-    return (
-      <Box>
-        <Button key="open-panel" onPress={async () => ((await openPanel($)) ? later($, () => load($)) : $.ui.toast(NO_PANELS))}>
-          Sessions
-        </Button>
-      </Box>
-    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE.id }, async ($, e) => {
