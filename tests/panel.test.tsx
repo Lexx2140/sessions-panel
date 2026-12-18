@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { excerpt, messagesOf, olderPage, parseRows, parseSummary, parseTranscript, visibleRows } from '../hooks/sessions'
+import { excerpt, localDay, messagesOf, olderPage, parseRows, parseSummary, parseTranscript, visibleRows } from '../hooks/sessions'
 
 const LISTED = [
   { sessionId: 'a', title: 'Faster builds', label: 'Faster builds (a)', cwd: 'C:\\x\\scratch-workspaces\\1\\scratch-1', isArchived: false, group: { id: 'pc', name: 'PC' }, lastActivityAt: '2026-12-15T09:00:00.000Z' },
@@ -52,6 +52,12 @@ test('transcripts: what is listed, and under which title', () => {
   expect(messagesOf(`${head}${line({ ...answer, isSidechain: true })}${line(answer)}`)).toEqual(['[user] First request', '[assistant] Done'])
 })
 
+test('a day is the local one, not the UTC one', () => {
+  expect(localDay(new Date(2026, 11, 18, 0, 30).toISOString())).toBe('2026-12-18')
+  expect(localDay(new Date(2026, 11, 18, 23, 30).toISOString())).toBe('2026-12-18')
+  expect(localDay('')).toBe('')
+})
+
 test('the older-page cursor is read from the header only', () => {
   expect(olderPage('Session "x" (idle)\nPass before_uuid="c_1" to page further back.\nnote\n[user] hi')).toBe('c_1')
   expect(olderPage('Session "x" (idle)\nnote\n\n[user] hi\nPass before_uuid="c_9" please')).toBeUndefined()
@@ -80,7 +86,7 @@ const app = (
   // Transcript files by path; a delete through PowerShell takes one away.
   const files = new Map(Object.entries(FILES))
   const ran: { script: string; env: Record<string, string> }[] = []
-  on('session.info', () => ({ value: { transcriptPath: `${WIN}\\this\\now.jsonl` } as never }))
+  on('session.info', () => ({ value: { transcriptPath: answers['own'] ? CODE : `${WIN}\\this\\now.jsonl` } as never }))
   on('process.run', (_, e) => {
     const script = e.argv.at(-1) ?? ''
     const env = e.init?.env ?? {}
@@ -98,7 +104,10 @@ const app = (
       ),
     }
   })
-  on('fs.read', (_, e) => ({ value: (files.get(e.path) ?? '').slice(e.offset ?? 0) }))
+  on('fs.read', (_, e) => {
+    if (answers['locked'] && e.path === CODE) throw new Error('EBUSY')
+    return { value: (files.get(e.path) ?? '').slice(e.offset ?? 0) }
+  })
   on('fs.stat', (_, e) => ({ value: { kind: 'file', size: (files.get(e.path) ?? '').length + (answers['grown'] ? 1 : 0), mtimeMs: 1, isLink: false } }))
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   let listed = LISTED
@@ -170,6 +179,25 @@ test('delete and archive run only after the confirming press', async ($, on) => 
   expect(named('delete_session')).toEqual([{ tool: 'delete_session', args: { session_ids: ['a'] } }])
   expect(await ui.find({ key: 'pick:a' })).toBeUndefined()
   expect([...store.keys()]).toEqual([])
+  await ui.unmount()
+})
+
+test('the delete question names everything that goes with a session', async ($, on) => {
+  app(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  const asked = async (id: string) => {
+    await ui.press({ key: `ask-delete:${id}` })
+    return (await ui.find({ type: 'Text', text: /^Delete this session/ }))?.text ?? ''
+  }
+  const [noFolder, withSide, onDisk] = [await asked('a'), await asked('c'), await asked(CODE)]
+  expect(noFolder).toContain('Files stored with a "No folder" session can be lost too.')
+  expect(noFolder).not.toContain('side sessions')
+  expect(withSide).toContain('side sessions are archived too')
+  expect(withSide).not.toContain('No folder')
+  expect(onDisk).toContain('still open in VS Code or a terminal, close it first')
+  expect(noFolder + withSide).not.toContain('close it first')
   await ui.unmount()
 })
 
@@ -383,5 +411,66 @@ test('a refusal from the app is shown and the session stays', async ($, on) => {
   await ui.input({ key: 'rename', text: 'New name' })
   expect(await ui.find({ type: 'Text', text: /Faster builds: The user declined/ })).toBeDefined()
   expect(await ui.find({ key: 'pick:a' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the session the panel runs in is not listed', async ($, on) => {
+  app(on, { own: () => ({ text: '' }) })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ key: `pick:${CODE}` })).toBeUndefined()
+  expect(await ui.find({ key: `pick:${LINUX}` })).toBeDefined()
+  await ui.unmount()
+})
+
+test('one unreadable transcript is said, and the others still show', async ($, on) => {
+  const { files } = app(on, { locked: () => ({ text: '' }) })
+  const healthy = `${WIN}\\proj\\44444444-4444-4444-4444-444444444444.jsonl`
+  files.set(healthy, START('cli', 'D:\\code\\shop'))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ key: `pick:${healthy}` })).toBeDefined()
+  expect(await ui.find({ key: `pick:${CODE}` })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Could not read 1 of the Windows session files/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a refused delete is not called done when the file cannot be read again', async ($, on) => {
+  const answers: Record<string, () => { text: string }> = {}
+  const { files } = app(on, answers)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  files.set(CODE, `${files.get(CODE)}${START('claude-vscode', 'D:\\code\\shop', 'One more message')}`)
+  answers['locked'] = () => ({ text: '' })
+  await ui.press({ key: `ask-delete:${CODE}` })
+  await ui.press({ key: 'confirm' })
+  expect(files.has(CODE)).toBe(true)
+  expect(await ui.find({ key: `pick:${CODE}` })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^Deleted/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /it may be in use/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the resume command takes a folder name literally', async ($, on) => {
+  const { files } = app(on)
+  files.set(CODE, START('cli', "D:\\it's\\$app"))
+  files.set(LINUX, START('cli', "/srv/it's/$(date)"))
+  const copied: string[] = []
+  on('ui.copy', (_, e) => {
+    copied.push(e.text)
+    return { value: { isCopied: true } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: `resume:${CODE}` })
+  await ui.press({ key: `resume:${LINUX}` })
+  expect(copied).toEqual([
+    "cd 'D:\\it''s\\$app'; claude --resume 11111111-1111-1111-1111-111111111111",
+    "cd '/srv/it'\\''s/$(date)'; claude --resume 22222222-2222-2222-2222-222222222222",
+  ])
   await ui.unmount()
 })

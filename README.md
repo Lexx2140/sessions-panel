@@ -48,7 +48,14 @@ Point at a row to see its icons. Each one shows its name in a tooltip.
 Archive and Delete ask before they do anything, and so does every bulk action.
 
 > [!WARNING]
-> Deleting can be permanent. Windows sessions go to the Recycle Bin only if it is on for that drive. WSL and Claude app sessions are always deleted for good, and a Claude app session takes its worktree and branch with it. Archiving also cleans up a worktree, so files that Git ignores there can be lost.
+> Deleting can be permanent.
+>
+> - **Windows sessions** go to the Recycle Bin only if it is on for that drive.
+> - **WSL and Claude app sessions** are always deleted for good.
+> - **A Claude app session** takes its worktree and branch with it. If it has no folder, files stored with it can be lost too. Its finished side sessions are archived.
+> - **VS Code and terminal sessions** should be closed before you delete them.
+>
+> Archiving also cleans up a worktree, so files that Git ignores there can be lost.
 
 ## Privacy
 
@@ -61,7 +68,7 @@ Nothing leaves your computer unless you press **Summarize**. There is no telemet
 | Runs `wsl.exe` | when the panel loads or refreshes | Finds the WSL sessions folder. |
 | Runs `powershell.exe` | when you rename or delete a Windows or WSL session | Renaming adds a title line to the transcript, as Claude Code does. Deleting removes the transcript and the folder of the same name beside it. |
 | Uses the Claude app's session tools | for Claude app sessions | Lists, reads, renames, archives, restores, deletes and opens them. The app asks you once more before it deletes. |
-| Writes to the clipboard | when you copy a resume command | `cd "<folder>"; claude --resume <id>` |
+| Writes to the clipboard | when you copy a resume command | `cd '<folder>'; claude --resume <id>` |
 
 ## Good to know
 

@@ -12,6 +12,12 @@ const MEBIBYTE = 1024 * 1024
 
 export const sessionId = (row: SessionRow) => row.id.slice(-'.jsonl'.length - 36, -'.jsonl'.length)
 
+// Single quotes keep `$` in a folder name from running as code. PowerShell also ends such a string at a curly quote.
+export const resumeCommand = (row: SessionRow) => {
+  const folder = row.place === 'wsl' ? row.cwd.replaceAll("'", "'\\''") : row.cwd.replace(/['‘’‚‛]/g, '$&$&')
+  return `cd '${folder}'; claude --resume ${sessionId(row)}`
+}
+
 async function run($: EngineInterface, argv: string[], env: Record<string, string> = {}) {
   const { exitCode, stdout, stderr } = await $.process.run(argv, { env, timeoutMs: 60_000 })
   if (exitCode !== 0) throw new Error((stderr || stdout).replaceAll('\0', '').trim() || `${argv[0]} failed (${exitCode})`)
@@ -35,24 +41,38 @@ export function wslProjects($: EngineInterface) {
 export async function scan($: EngineInterface, root: string, place: SessionPlace, old: readonly SessionRow[]) {
   const known = new Map(old.map(row => [row.id, row]))
   const rows: SessionRow[] = []
+  // One locked file or folder must not hide the others, and keeps the rows it had.
+  let unread = 0
   for (const project of await $.fs.list(root)) {
     if (project.kind !== 'dir') continue
-    const files = (await $.fs.list(`${root}\\${project.name}`)).filter(one => one.kind === 'file' && SESSION_FILE.test(one.name))
+    const folder = `${root}\\${project.name}\\`
+    const entries = await $.fs.list(folder.slice(0, -1)).catch(() => null)
+    if (entries === null) {
+      unread += 1
+      rows.push(...old.filter(row => row.id.startsWith(folder)))
+      continue
+    }
+    const files = entries.filter(one => one.kind === 'file' && SESSION_FILE.test(one.name))
     const found = await Promise.all(
       files.map(async ({ name, size, mtimeMs }) => {
-        const file = { id: `${root}\\${project.name}\\${name}`, place, size, lastActive: new Date(mtimeMs).toISOString() }
+        const file = { id: folder + name, place, size, lastActive: new Date(mtimeMs).toISOString() }
         const same = known.get(file.id)
         if (same?.lastActive === file.lastActive && same.size === size) return same
-        const [head, tail] = await Promise.all([
-          $.fs.read(file.id, { length: EDGE }),
-          $.fs.read(file.id, { offset: Math.max(0, size - EDGE), length: EDGE }),
-        ])
-        return parseTranscript(file, head, tail)
+        try {
+          const [head, tail] = await Promise.all([
+            $.fs.read(file.id, { length: EDGE }),
+            $.fs.read(file.id, { offset: Math.max(0, size - EDGE), length: EDGE }),
+          ])
+          return parseTranscript(file, head, tail)
+        } catch {
+          unread += 1
+          return same ?? null
+        }
       }),
     )
     rows.push(...found.filter(row => row !== null))
   }
-  return rows
+  return { rows, unread }
 }
 
 // shortcut: a file over 2 MiB gives its first and last MiB, enough for a summary's start and end

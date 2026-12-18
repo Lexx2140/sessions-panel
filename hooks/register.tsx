@@ -2,8 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { ButtonProps, EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { SessionAction, SessionPanel, SessionPlace, SessionRow, SessionSummary, SessionView } from '../types'
-import { deleteFile, readMessages, renameFile, scan, sessionId, windowsProjects, wslProjects } from './disk'
-import { ANY, NO_SECTION, excerpt, folderName, hasNewTitle, olderPage, parseRows, parseSummary, rowsFor, visibleRows } from './sessions'
+import { deleteFile, readMessages, renameFile, resumeCommand, scan, sessionId, windowsProjects, wslProjects } from './disk'
+import { ANY, NO_FOLDER, NO_SECTION, excerpt, folderName, hasNewTitle, localDay, olderPage, parseRows, parseSummary, rowsFor, visibleRows } from './sessions'
 
 const PANE = { id: 'sessions', title: 'Sessions' }
 const SESSIONS = 'ccd_session_mgmt'
@@ -79,13 +79,23 @@ const loadRows = async ($: EngineInterface) => {
       return old.filter(row => row.place === place)
     }
   }
+  const fromDisk = (place: SessionPlace, root: () => Promise<string>) =>
+    from(place, async () => {
+      const { rows, unread } = await scan($, await root(), place, old)
+      if (unread > 0) problems.push(`Could not read ${unread} of the ${PLACES[place]} session files or folders.`)
+      return rows
+    })
+  const own = (await $.session.info()).transcriptPath
   const rows = (
     await Promise.all([
       from('app', async () => parseRows(await callApp($, SESSIONS, 'list_sessions', { include_archived: true, limit: 1000 }))),
-      from('windows', async () => scan($, await windowsProjects($), 'windows', old)),
-      from('wsl', async () => scan($, await wslProjects($), 'wsl', old)),
+      fromDisk('windows', () => windowsProjects($)),
+      fromDisk('wsl', () => wslProjects($)),
     ])
-  ).flat()
+  )
+    .flat()
+    // In a terminal the panel's own session is on disk too.
+    .filter(row => row.place === 'app' || !own.endsWith(`${sessionId(row)}.jsonl`))
   await update($, rowsAtom, () => rows)
   await setPanel($, { isLoading: false, problems })
   return rows
@@ -236,20 +246,24 @@ const question = (action: SessionAction, asked: SessionRow[], all: readonly Sess
   const ids = new Set(asked.map(row => row.id))
   const sideSessions = all.filter(row => row.parent !== null && ids.has(row.parent) && !ids.has(row.id) && !row.isArchived).length
   const has = (isTrue: boolean, text: string) => (isTrue ? [text] : [])
+  const withSideSessions = has(sideSessions > 0, `Finished side sessions are archived too (there are ${sideSessions} side sessions).`)
   const warning = {
     summarize: [`Summarize ${many}? Parts of each go to Claude Haiku and count toward your Claude usage.`],
     rename: [`Rename ${many} to the suggested titles?`],
     restore: [`Restore ${many}?`],
     archive: [
       `Archive ${many}? You can restore them later.`,
-      ...has(sideSessions > 0, `Finished side sessions are archived too (there are ${sideSessions} side sessions).`),
+      ...withSideSessions,
       ...has(asked.some(row => row.isWorktree), 'Worktrees are cleaned up: files that Git ignores there can be lost for good.'),
     ],
     delete: [
       `Delete ${many}?`,
       ...has(count('app') > 0, `Claude app (${count('app')}): deleted for good, with any worktree and branch. The app asks you once more.`),
+      ...has(asked.some(row => row.place === 'app' && row.folder === NO_FOLDER), 'Files stored with a "No folder" session can be lost too.'),
+      ...withSideSessions,
       ...has(count('windows') > 0, `Windows (${count('windows')}): deleted for good, unless the Recycle Bin is on for that drive.`),
       ...has(count('wsl') > 0, `WSL (${count('wsl')}): deleted for good.`),
+      ...has(count('app') < asked.length, 'If any is still open in VS Code or a terminal, close it first.'),
     ],
   }[action]
   const lines = asked.map(row => (action === 'rename' ? `${row.title} → ${summaries[row.id]?.title ?? ''}` : row.title))
@@ -257,7 +271,7 @@ const question = (action: SessionAction, asked: SessionRow[], all: readonly Sess
 }
 
 const copyResume = async ($: EngineInterface, row: SessionRow, surface: RenderSurface) => {
-  const { isCopied } = await $.ui.copy({ text: `cd "${row.cwd}"; claude --resume ${sessionId(row)}`, surface })
+  const { isCopied } = await $.ui.copy({ text: resumeCommand(row), surface })
   await setPanel($, {
     notice: isCopied
       ? { text: `Copied. Paste it in a ${row.place === 'wsl' ? 'WSL' : 'Windows'} terminal to continue the session.`, isError: false }
@@ -422,7 +436,7 @@ export const register: Register = on => {
         folderName(row.folder),
         row.place === 'wsl' ? `${row.startedIn} in WSL` : row.startedIn,
         row.section?.name,
-        row.lastActive.slice(0, 10),
+        localDay(row.lastActive),
         row.parent !== null && 'side session',
         row.isArchived && 'archived',
       ]

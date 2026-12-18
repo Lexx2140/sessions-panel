@@ -102,6 +102,9 @@ export const parseTranscript = (
   }
 }
 
+/** The day in the user's own time zone; the app and the files give UTC. */
+export const localDay = (iso: string) => (iso === '' ? '' : new Date(iso).toLocaleDateString('sv-SE'))
+
 export const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder
 
 const ORDER: Record<SessionView['sort'], (a: SessionRow, b: SessionRow) => number> = {
