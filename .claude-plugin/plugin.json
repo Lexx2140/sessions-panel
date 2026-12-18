@@ -1,0 +1,11 @@
+{
+  "name": "sessions-panel",
+  "version": "0.1.0",
+  "description": "Browse, filter, rename, summarize, archive and delete Claude Code sessions in a panel (/sessions)",
+  "author": { "name": "Lexx2140", "url": "https://github.com/Lexx2140" },
+  "homepage": "https://github.com/Lexx2140/sessions-panel",
+  "repository": "https://github.com/Lexx2140/sessions-panel",
+  "license": "MIT",
+  "keywords": ["sessions", "panel", "mod", "productivity"],
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "sessions-panel",
+  "owner": { "name": "Lexx2140", "url": "https://github.com/Lexx2140" },
+  "description": "A panel to browse and manage Claude Code sessions.",
+  "plugins": [
+    {
+      "name": "sessions-panel",
+      "source": "./",
+      "description": "Browse, filter, rename, summarize, archive and delete Claude Code sessions in a panel (/sessions)."
+    }
+  ]
+}
