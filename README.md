@@ -24,11 +24,7 @@ claude plugin install sessions-panel --marketplace Lexx2140/sessions-panel
 
 Or in the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `Lexx2140/sessions-panel`, then **Add plugin**.
 
-Then start a new session and type:
-
-```
-/sessions
-```
+Then start a new session and click **Sessions** above the message box, or type `/sessions`.
 
 ## Row actions
 

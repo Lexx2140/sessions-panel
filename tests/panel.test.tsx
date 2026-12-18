@@ -113,7 +113,12 @@ const app = (
   let listed = LISTED
   on('command.register', () => ({ value: { command: 'sessions' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  let isOpen = false
+  on('ui.open', () => {
+    isOpen = true
+    return { value: { isPlaced: true } }
+  })
+  on('ui.panes', () => ({ value: isOpen ? [{ id: 'sessions', title: 'Sessions', isShown: true, isFocused: false, isPlaced: true }] : [] }))
   on('mcp.call', (_, e) => {
     calls.push({ tool: e.tool, args: e.args })
     if (e.tool === 'delete_session') listed = listed.filter(one => !(e.args.session_ids as string[]).includes(one.sessionId))
@@ -132,7 +137,7 @@ const app = (
     store.delete(e.key)
     return { value: undefined }
   })
-  return { clock, store, ran, files, named: (tool: string) => calls.filter(call => call.tool === tool) }
+  return { clock, store, ran, files, isOpen: () => isOpen, named: (tool: string) => calls.filter(call => call.tool === tool) }
 }
 
 const OPEN = {
@@ -149,6 +154,35 @@ const PANE = {
   surface: 'desktop',
   props: { title: 'Sessions', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 } as const
+
+const BAND = {
+  plugin: 'sessions-panel',
+  component: 'AbovePrompt',
+  requestId: 'band',
+  surface: 'desktop',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+} as const
+
+test('the button above the message box opens the panel, then loads it, and keeps the ticks of an open one', async ($, on) => {
+  const { clock, isOpen, named } = app(on, {}, {}, true)
+  const tick = () => (clock as ReturnType<typeof mock.clock>).advance(1)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const band = await $.ui.mount(BAND)
+  await band.press({ key: 'open-panel' })
+  expect(isOpen()).toBe(true)
+  expect(named('list_sessions')).toHaveLength(0)
+  await tick()
+  expect(named('list_sessions')).toHaveLength(1)
+
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'pick:a' })
+  await band.press({ key: 'open-panel' })
+  await tick()
+  expect(named('list_sessions')).toHaveLength(2)
+  expect(await ui.find({ type: 'Text', text: /^1 selected$/ })).toBeDefined()
+  await ui.unmount()
+  await band.unmount()
+})
 
 test('the command loads the list, and typing filters it', async ($, on) => {
   app(on)
