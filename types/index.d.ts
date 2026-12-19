@@ -19,6 +19,8 @@ export type SessionRow = {
   lastActive: string
   /** The transcript file's bytes; 0 for the app's own. */
   size: number
+  /** Bytes on disk of the transcript and its side folder, what a delete frees; 0 for the app's own. */
+  disk: number
 }
 
 export type SessionSummary = { summary: string; title: string; lastActive: string }
@@ -29,7 +31,7 @@ export type SessionView = {
   folder: string
   section: string
   show: 'active' | 'archived' | 'all'
-  sort: 'recent' | 'oldest' | 'title'
+  sort: 'recent' | 'oldest' | 'title' | 'largest'
 }
 
 export type SessionAction = 'summarize' | 'rename' | 'archive' | 'restore' | 'delete'

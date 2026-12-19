@@ -19,6 +19,8 @@ test('rows: folders, worktrees, filters and sorting', () => {
   expect(ids(visibleRows(rows, VIEW, {}))).toBe('a,c,b')
   expect(ids(visibleRows(rows, { ...VIEW, show: 'archived' }, {}))).toBe('d')
   expect(ids(visibleRows(rows, { ...VIEW, show: 'all', sort: 'oldest' }, {}))).toBe('d,b,c,a')
+  const sized = rows.map((row, i) => ({ ...row, disk: i }))
+  expect(ids(visibleRows(sized, { ...VIEW, show: 'all', sort: 'largest' }, {}))).toBe('d,c,b,a')
   expect(ids(visibleRows(rows, { ...VIEW, section: 'none', sort: 'title' }, {}))).toBe('c,b')
   expect(ids(visibleRows(rows, { ...VIEW, text: 'SHOP fix' }, {}))).toBe('b')
   const made = { a: { title: '', summary: 'Turned on the build cache', lastActive: '' } }
@@ -90,19 +92,23 @@ const app = (
   on('process.run', (_, e) => {
     const script = e.argv.at(-1) ?? ''
     const env = e.init?.env ?? {}
-    if (e.argv[0] === 'wsl.exe') return { value: answers['wsl']?.({}).isError ? { ...EXIT, exitCode: 1, stderr: 'no distro' } : { ...EXIT, stdout: `${WSL}\n` } }
+    if (e.argv[0] === 'wsl.exe') {
+      const answer = answers['wsl']?.({})
+      return { value: answer?.isError ? { ...EXIT, exitCode: 1, stderr: 'no distro' } : { ...EXIT, stdout: `${WSL}\n${answer?.text ?? ''}` } }
+    }
     ran.push({ script, env })
     if (script.includes('DeleteFile')) files.delete(env.SP_FILE ?? '')
     return { value: EXIT }
   })
   on('fs.list', (_, e) => {
     const entry = { size: 0, mtimeMs: 0, isLink: false }
-    if (e.path === WIN || e.path === WSL) return { value: [{ ...entry, name: 'proj', kind: 'dir' as const }] }
-    return {
-      value: [...files].flatMap(([path, text]) =>
-        path.startsWith(`${e.path}\\`) ? [{ ...entry, name: path.split('\\').at(-1) ?? '', kind: 'file' as const, size: text.length, mtimeMs: 1 }] : [],
-      ),
+    const entries = new Map<string, typeof entry & { name: string; kind: 'dir' | 'file' }>()
+    for (const [path, text] of files) {
+      if (!path.startsWith(`${e.path}\\`)) continue
+      const [name = '', ...below] = path.slice(e.path.length + 1).split('\\')
+      entries.set(name, below.length > 0 ? { ...entry, name, kind: 'dir' } : { ...entry, name, kind: 'file', size: text.length, mtimeMs: 1 })
     }
+    return { value: [...entries.values()] }
   })
   on('fs.read', (_, e) => {
     if (answers['locked'] && e.path === CODE) throw new Error('EBUSY')
@@ -175,6 +181,24 @@ test('the command loads the list, and typing filters it', async ($, on) => {
   await ui.input({ key: 'filter', text: 'builds', kind: 'change' })
   expect(await ui.find({ key: 'pick:a' })).toBeDefined()
   expect(await ui.find({ key: 'pick:c' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a size counts the transcript and its side folder in whole disk blocks, and is read again each time', async ($, on) => {
+  const linux = 'proj/22222222-2222-2222-2222-222222222222'
+  const { files } = app(on, { wsl: () => ({ text: `8 ${linux}.jsonl\n10240 ${linux}/subagents/agent a.jsonl\n8 proj/memory/MEMORY.md\n` }) })
+  const side = `${CODE.slice(0, -'.jsonl'.length)}\\subagents\\agent-a1.jsonl`
+  files.set(side, 'x'.repeat(5000))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  const row = async (id: string) => JSON.stringify(await ui.find({ key: `hover:${id}` }))
+  expect(await row(CODE)).toContain('12 KB · shop · VS Code')
+  expect(await row(LINUX)).toContain('5.0 MB · site · Terminal in WSL')
+  expect(await row('a')).not.toMatch(/\d (KB|MB)/)
+  files.set(side, 'x'.repeat(9000)) // the transcript itself stays the same
+  await $.command.run(OPEN)
+  expect(await row(CODE)).toContain('16 KB · shop')
   await ui.unmount()
 })
 

@@ -38,6 +38,7 @@ export const parseRows = (json: string): SessionRow[] =>
     parent: one.nestedUnder ?? null,
     lastActive: one.lastActivityAt ?? '',
     size: 0,
+    disk: 0,
   }))
 
 type TranscriptLine = {
@@ -99,11 +100,26 @@ export const parseTranscript = (
     isArchived: false,
     isWorktree: WORKTREE.test(cwd),
     parent: null,
+    disk: 0, // the scan knows it
   }
 }
 
 /** The day in the user's own time zone; the app and the files give UTC. */
 export const localDay = (iso: string) => (iso === '' ? '' : new Date(iso).toLocaleDateString('sv-SE'))
+
+export const MEBIBYTE = 1024 * 1024
+
+export const diskText = (bytes: number) => (bytes < MEBIBYTE ? `${bytes / 1024} KB` : `${(bytes / MEBIBYTE).toFixed(1)} MB`)
+
+/** Bytes on disk per `project/session`, from Linux's lines of 512-byte blocks and path. */
+export const diskOf = (lines: string[]) => {
+  const disk: Record<string, number> = {}
+  for (const line of lines) {
+    const [, blocks, session] = /^(\d+) ([^/]+\/[0-9a-f-]{36})(?:\.jsonl$|\/)/.exec(line) ?? []
+    if (session !== undefined) disk[session] = (disk[session] ?? 0) + Number(blocks) * 512
+  }
+  return disk
+}
 
 export const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder
 
@@ -111,6 +127,7 @@ const ORDER: Record<SessionView['sort'], (a: SessionRow, b: SessionRow) => numbe
   recent: (a, b) => b.lastActive.localeCompare(a.lastActive),
   oldest: (a, b) => a.lastActive.localeCompare(b.lastActive),
   title: (a, b) => a.title.localeCompare(b.title),
+  largest: (a, b) => b.disk - a.disk,
 }
 
 export const visibleRows = (

@@ -9,7 +9,8 @@
 ## What you can do
 
 - **See everything together.** Sessions from the Claude desktop app, VS Code and the terminal, on Windows and in WSL.
-- **Find the right one.** Filter by title, folder, section or summary, and sort by last active, oldest or title.
+- **Find the right one.** Filter by title, folder, section or summary, and sort by last active, oldest, title or size.
+- **See what takes up space.** VS Code, terminal and WSL sessions show their size on disk, with the output of their subagents and tools.
 - **Remember what it was about.** Claude Haiku writes a short summary and suggests a better title.
 - **Act in one click.** Point at a row for its actions: open, resume, summarize, rename, archive, delete.
 - **Clean up in bulk.** Tick several sessions, or select all that match the filter, and handle them together.
@@ -59,9 +60,9 @@ Nothing leaves your computer unless you press **Summarize**. There is no telemet
 
 | What | When | Details |
 |---|---|---|
-| Reads session transcripts | when the panel loads or refreshes | The first and last 64 KB of each file in `%USERPROFILE%\.claude\projects`, and in `~/.claude/projects` in WSL. |
+| Reads session transcripts | when the panel loads or refreshes | The first and last 64 KB of each file in `%USERPROFILE%\.claude\projects`, and in `~/.claude/projects` in WSL, and the sizes of the files there. |
 | Sends text to Claude Haiku | when you summarize | The start and end of that session, about 16,000 characters at most, through your own Claude Code sign-in. It counts toward your Claude usage. The result is kept on your computer. |
-| Runs `wsl.exe` | when the panel loads or refreshes | Finds the WSL sessions folder. |
+| Runs `wsl.exe` | when the panel loads or refreshes | Finds the WSL sessions folder and adds up the file sizes in it. |
 | Runs `powershell.exe` | when you rename or delete a Windows or WSL session | Renaming adds a title line to the transcript, as Claude Code does. Deleting removes the transcript and the folder of the same name beside it. |
 | Uses the Claude app's session tools | for Claude app sessions | Lists, reads, renames, archives, restores, deletes and opens them. The app asks you once more before it deletes. |
 | Writes to the clipboard | when you copy a resume command | `cd '<folder>'; claude --resume <id>` |
@@ -71,6 +72,7 @@ Nothing leaves your computer unless you press **Summarize**. There is no telemet
 - Tested only in the Claude desktop app on Windows.
 - In WSL, only the default distro and its default user are read.
 - The session you open the panel in is not listed.
+- Claude app sessions show no size, because the app does not give it.
 - The icons appear on hover, so they need a mouse. On a touch screen they always show.
 
 ## Update or remove

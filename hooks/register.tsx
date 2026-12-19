@@ -3,7 +3,7 @@ import type { ButtonProps, EngineInterface, Register, RenderSurface } from 'clau
 
 import type { SessionAction, SessionPanel, SessionPlace, SessionRow, SessionSummary, SessionView } from '../types'
 import { deleteFile, readMessages, renameFile, resumeCommand, scan, sessionId, windowsProjects, wslProjects } from './disk'
-import { ANY, NO_FOLDER, NO_SECTION, excerpt, folderName, hasNewTitle, localDay, olderPage, parseRows, parseSummary, rowsFor, visibleRows } from './sessions'
+import { ANY, NO_FOLDER, NO_SECTION, diskText, excerpt, folderName, hasNewTitle, localDay, olderPage, parseRows, parseSummary, rowsFor, visibleRows } from './sessions'
 
 const PANE = { id: 'sessions', title: 'Sessions' }
 const SESSIONS = 'ccd_session_mgmt'
@@ -31,7 +31,7 @@ const DONE: Record<SessionAction, string> = {
 }
 const PLACES: Record<SessionPlace, string> = { app: 'Claude app', windows: 'Windows', wsl: 'WSL' }
 
-const rowsAtom = atom({ plugin: 'sessions-panel', key: 'rows' } as const, [], { shape: 'rows-2' })
+const rowsAtom = atom({ plugin: 'sessions-panel', key: 'rows' } as const, [], { shape: 'rows-3' })
 const summariesAtom = atom({ plugin: 'sessions-panel', key: 'summaries' } as const, {}, { shape: 'summaries-1' })
 const viewAtom = atom(
   { plugin: 'sessions-panel', key: 'view' } as const,
@@ -79,9 +79,9 @@ const loadRows = async ($: EngineInterface) => {
       return old.filter(row => row.place === place)
     }
   }
-  const fromDisk = (place: SessionPlace, root: () => Promise<string>) =>
+  const fromDisk = (place: SessionPlace, projects: () => Promise<Parameters<typeof scan>[1]>) =>
     from(place, async () => {
-      const { rows, unread } = await scan($, await root(), place, old)
+      const { rows, unread } = await scan($, await projects(), place, old)
       if (unread > 0) problems.push(`Could not read ${unread} of the ${PLACES[place]} session files or folders.`)
       return rows
     })
@@ -437,6 +437,7 @@ export const register: Register = on => {
       const isPicked = panel.picked.includes(row.id)
       const made = summaries[row.id]
       const about = [
+        row.disk > 0 && diskText(row.disk),
         folderName(row.folder),
         row.place === 'wsl' ? `${row.startedIn} in WSL` : row.startedIn,
         row.section?.name,
@@ -541,6 +542,7 @@ export const register: Register = on => {
               { value: 'recent', label: 'Last active' },
               { value: 'oldest', label: 'Oldest first' },
               { value: 'title', label: 'Title' },
+              { value: 'largest', label: 'Largest first' },
             ]}
             onSelect={value => void setView($, { sort: value as SessionView['sort'] })}
           />
