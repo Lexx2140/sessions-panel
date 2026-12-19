@@ -54,9 +54,21 @@ Archive and Delete ask before they do anything, and so does every bulk action.
 >
 > Archiving also cleans up a worktree, so files that Git ignores there can be lost.
 
+## The same list as its own app
+
+[`app/index.html`](app/index.html) shows the VS Code, terminal and WSL sessions in a window of its own, with a tray icon and the shortcut Ctrl+Shift+F9. It leaves out the Claude app's sessions.
+
+It is a Claude artifact that needs access to your files. Claude allows that only for an artifact of your own or of your organization, so make your own copy:
+
+1. Download this repository and open its folder in the Claude desktop app's **Code** tab.
+2. Ask Claude: *Publish `app/index.html` unchanged as a private artifact, then declare the capabilities `desktop: {}`, `sample: {}` and `ui: {"claims": "all"}`.*
+3. Open the artifact in the desktop app and press **Install as app**, then **Allow access** in the new window.
+
+**Allow access** lets the app read, rename and delete session files. The warnings above about deleting VS Code, terminal and WSL sessions apply here too. Session text leaves your computer only when you press **Summarize**, and its font loads from Google Fonts.
+
 ## Privacy
 
-Nothing leaves your computer unless you press **Summarize**. There is no telemetry and no other server.
+This is about the plugin. Nothing leaves your computer unless you press **Summarize**. There is no telemetry and no other server.
 
 | What | When | Details |
 |---|---|---|
